@@ -61,6 +61,18 @@ after(() => {
 
 const get = (pathname, headers = {}) => fetch(`${BASE}${pathname}`, { headers });
 
+test('blog HTML carries no icon links', async () => {
+  for (const pathname of ['/', '/blog/published-post/', '/404', '/nope', '/secret/']) {
+    const res = await get(pathname, { Accept: BROWSER_ACCEPT });
+    const body = await res.text();
+    assert.doesNotMatch(
+      body,
+      /<link\b[^>]*\brel="(?:icon|apple-touch-icon|shortcut icon)"/,
+      `${pathname}: blog HTML has no icon links`
+    );
+  }
+});
+
 test('negotiation over HTTP: browser Accept gets HTML, agent Accept gets markdown', async () => {
   const html = await get('/blog/published-post/', { Accept: BROWSER_ACCEPT });
   assert.equal(html.status, 200);
