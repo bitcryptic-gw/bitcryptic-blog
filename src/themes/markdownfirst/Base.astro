@@ -18,6 +18,18 @@ const stylesheets = import.meta.glob('./theme.css', {
 }) as Record<string, string>;
 const stylesheet = stylesheets['./theme.css'];
 
+// The favicons are theme assets loaded by URL, like the stylesheet, so they
+// stay out of the blog and off `public/`. `?no-inline` keeps Vite from turning
+// these small files into data: URIs; the head must link real /_astro/ URLs.
+const icons = import.meta.glob('./icons/*', {
+  query: '?url&no-inline',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+const faviconPng = icons['./icons/favicon-32.png'];
+const faviconSvg = icons['./icons/favicon.svg'];
+const appleTouchIcon = icons['./icons/apple-touch-icon.png'];
+
 interface Props {
   title: string;
   description?: string;
@@ -42,6 +54,9 @@ const nav = config.nav ?? [];
   <meta property="og:description" content={metaDescription} />
   <meta property="og:site_name" content={config.shortName} />
   <link rel="canonical" href={canonicalURL} />
+  <link rel="icon" type="image/png" sizes="32x32" href={faviconPng} />
+  <link rel="icon" type="image/svg+xml" sizes="any" href={faviconSvg} />
+  <link rel="apple-touch-icon" sizes="180x180" href={appleTouchIcon} />
   <link rel="stylesheet" href={stylesheet} />
   <title>{pageTitle(config, title)}</title>
   {config.umami && (

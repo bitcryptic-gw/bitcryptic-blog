@@ -82,6 +82,46 @@ test('the home page is a page, and it negotiates', async () => {
   assert.match(markdown, /This is the markdown body of the fixture home page/);
 });
 
+test('the head links exactly the three markdownfirst icons as built assets', async () => {
+  for (const pathname of ['/', '/about/', '/nope', '/secret/']) {
+    const res = await get(pathname, { Accept: BROWSER_ACCEPT });
+    const body = await res.text();
+    const tags = [...body.matchAll(/<link\b[^>]*\brel="(?:icon|apple-touch-icon)"[^>]*>/g)].map(m => m[0]);
+    assert.equal(tags.length, 3, `${pathname}: exactly three icon links`);
+
+    const expected = [
+      { rel: 'icon', type: 'image/png', sizes: '32x32', ext: 'png', prefix: 'favicon-32.' },
+      { rel: 'icon', type: 'image/svg+xml', sizes: 'any', ext: 'svg', prefix: 'favicon.' },
+      { rel: 'apple-touch-icon', type: null, sizes: '180x180', ext: 'png', prefix: 'apple-touch-icon.' },
+    ];
+    const hrefs = [];
+    for (const [i, tag] of tags.entries()) {
+      const spec = expected[i];
+      assert.match(tag, new RegExp(`\\brel="${spec.rel}"`), `${pathname}: tag ${i} rel`);
+      if (spec.type) assert.match(tag, new RegExp(`\\btype="${spec.type.replace('+', '\\+')}"`), `${pathname}: tag ${i} type`);
+      assert.match(tag, new RegExp(`\\bsizes="${spec.sizes}"`), `${pathname}: tag ${i} sizes`);
+      assert.ok(!tag.includes('data:'), `${pathname}: tag ${i} must not be a data: URI`);
+      const href = tag.match(/\bhref="([^"]+)"/)?.[1];
+      assert.ok(href, `${pathname}: tag ${i} href`);
+      assert.match(href, new RegExp(`^/_astro/${spec.prefix.replace('.', '\\.')}[A-Za-z0-9_-]+\\.${spec.ext}$`), `${pathname}: tag ${i} built URL`);
+      hrefs.push({ href, type: spec.type ?? 'image/png' });
+    }
+
+    for (const { href, type } of hrefs) {
+      const icon = await get(href, { Accept: BROWSER_ACCEPT });
+      assert.equal(icon.status, 200, `${pathname}: ${href} status`);
+      assert.match(icon.headers.get('content-type'), type === 'image/svg+xml' ? /^image\/svg\+xml/ : /^image\/png/);
+      await icon.arrayBuffer();
+    }
+  }
+});
+
+test('there is no /favicon.ico route', async () => {
+  const res = await get('/favicon.ico', { Accept: BROWSER_ACCEPT });
+  assert.equal(res.status, 404);
+  await res.text();
+});
+
 test('a published page answers HTML and markdown at its own URL', async () => {
   const html = await get('/about/', { Accept: BROWSER_ACCEPT });
   assert.equal(html.status, 200);
